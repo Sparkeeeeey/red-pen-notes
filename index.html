@@ -106,7 +106,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 details{margin:12px 2px;color:var(--muted);font-size:14px}
 details pre{white-space:pre-wrap;font:22px/1.2 Caveat,cursive;color:var(--ink);-webkit-user-select:text;user-select:text}
 /* menu */
-#menu{position:fixed;top:calc(52px + env(safe-area-inset-top));right:10px;width:300px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px #0003;padding:12px;z-index:30}
+#menu{position:fixed;top:calc(52px + env(safe-area-inset-top));right:10px;width:300px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px #0003;padding:12px;z-index:30;max-height:calc(100dvh - 70px - env(safe-area-inset-top));overflow:auto;overscroll-behavior:contain}
 #menu[hidden]{display:none}
 .lab{font-size:13px;font-weight:700;color:var(--muted);margin:10px 4px 6px}
 #menu select{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--chrome);padding:0 10px}
@@ -179,6 +179,9 @@ details pre{white-space:pre-wrap;font:22px/1.2 Caveat,cursive;color:var(--ink);-
     <label class="live" style="justify-content:space-between;padding:0 4px">Pencil tip double-tap → eraser<input type="checkbox" id="ptap"></label>
     <p class="note" style="margin:2px 4px 0">One-finger double-tap undoes. Two fingers pinch to zoom.</p>
     <p class="note" id="diag" style="margin:6px 4px 0;font-size:13px"></p>
+    <div class="lab">Google Docs</div>
+    <button class="mi" id="toDocs">Send this note to Google Docs</button>
+    <p class="note" id="docsMsg" style="margin:4px 4px 0;font-size:13px" aria-live="polite"></p>
     <div class="lab">Page</div>
     <button class="mi" id="zoomReset">Reset zoom to 100%</button>
     <button class="mi" id="clearPg">Clear current page</button>
@@ -215,7 +218,7 @@ const note=()=>db.notes.find(n=>n.id===db.cur)||db.notes[0];
 const meta={},Us={},Rs={};
 const M=pi=>{const k=note().id+':'+pi;return meta[k]||(meta[k]={rev:0,checked:-1,issues:[],dismissed:[]})};
 const U=()=>Us[note().id]||(Us[note().id]=[]),R=()=>Rs[note().id]||(Rs[note().id]=[]);
-let pages=[],cur=null,er=null,penSeen=false,pencilOnly=false,pan=null,timer=0,busy=false,ctl=null,sample=null,sampleState='wait',saveT=0,lastPi=0,flash=null,raf=0,prevTool='pen',tempErase=false,lastTap=0,toastT=0;
+let pages=[],cur=null,er=null,penSeen=false,pencilOnly=false,pan=null,timer=0,busy=false,ctl=null,sample=null,sampleState='wait',saveT=0,lastPi=0,flash=null,raf=0,prevTool='pen',tempErase=false,eraseSrc='',lastTap=0,toastT=0;
 if(db.tool==='erase')db.tool='pen';
 const stack=$('#stack'),desk=$('#desk'),list=$('#list'),app=$('#app');
 
@@ -302,7 +305,7 @@ function bind(p){
       if(erased){U().push({pi:p.i,prev:b});R().length=0;changed(p.i)}
       const tap=isTap(g,e),toggled=tap&&penTap(p.i,g);
       // a quick eraser lasts one real erase stroke; a bare tap (maybe the first half of a double-tap) keeps it
-      if(tempErase&&!toggled&&!(tap&&!erased)){tempErase=false;db.tool=prevTool;syncTools();toast('')}
+      if(tempErase&&!toggled&&(eraseSrc==='btn'||!(tap&&!erased))){tempErase=false;eraseSrc='';db.tool=prevTool;syncTools();toast('')}
     }
     else return;
     schedule();
@@ -409,7 +412,7 @@ function penTap(pi,g){
 }
 function toggleQuickErase(){
   if(db.tool==='erase'){tempErase=false;db.tool=prevTool||'pen';toast((db.tool==='hl'?'Highlighter':'Pen')+' is back')}
-  else{prevTool=db.tool;db.tool='erase';tempErase=true;toast('Eraser on. Erase, then lift the Pencil to go back to the '+(prevTool==='hl'?'highlighter':'pen'))}
+  else{prevTool=db.tool;db.tool='erase';tempErase=true;eraseSrc='tap';toast('Eraser on. Erase, then lift the Pencil to go back to the '+(prevTool==='hl'?'highlighter':'pen'))}
   syncTools();
 }
 function undo(){const u=U();if(!u.length)return;const a=u.pop(),n=note();R().push({pi:a.pi,prev:n.pages[a.pi]});n.pages[a.pi]=a.prev;changed(a.pi);schedule()}
@@ -420,13 +423,19 @@ function syncTools(){
   document.querySelectorAll('.tool').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===db.tool));
   $('#undo').disabled=!U().length;$('#redo').disabled=!R().length;
   const t=db.tool;
-  if(t==='erase'){$('#ctx').innerHTML=`<span class="hintx">${tempErase?'Quick eraser: lift the Pencil to go back':'Tap or drag over strokes to erase them. Double-tap with the Pencil tip to switch back.'}</span>`;return}
+  if(t==='erase'){$('#ctx').innerHTML=`<span class="hintx">${tempErase?(eraseSrc==='btn'?'Eraser for one stroke: erase, then lift to go back to the '+(prevTool==='hl'?'highlighter':'pen'):'Quick eraser: lift the Pencil to go back'):'Eraser stays on (E key). Press E again to switch back.'}</span>`;return}
   const o=db[t],cols=t==='hl'?HLC:PENC,sz=SIZES[t];
   $('#ctx').innerHTML=cols.map(c=>`<button class="sw" data-c="${c}" aria-label="Colour ${c}" aria-pressed="${o.c===c}" style="--c:${c}"><i></i></button>`).join('')+'<span class="div"></span>'+sz.map((_,i)=>`<button class="sz" data-s="${i}" aria-label="${['Fine','Medium','Bold'][i]}" aria-pressed="${o.s===i}" style="--d:${[5,9,14][i]}px"><i></i></button>`).join('');
 }
 $('#tools').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.t){if(b.dataset.t==='erase'&&db.tool!=='erase')prevTool=db.tool;tempErase=false;db.tool=b.dataset.t}
+  if(b.dataset.t==='erase'){
+    // one tap = eraser for one stroke; tapping it again cancels
+    if(db.tool==='erase'){tempErase=false;eraseSrc='';db.tool=prevTool||'pen'}
+    else{prevTool=db.tool;db.tool='erase';tempErase=true;eraseSrc='btn'}
+    syncTools();return;
+  }
+  if(b.dataset.t){tempErase=false;eraseSrc='';db.tool=b.dataset.t}
   else if(b.dataset.c){db[db.tool].c=b.dataset.c}
   else if(b.dataset.s){db[db.tool].s=+b.dataset.s}
   else return;
@@ -436,7 +445,7 @@ $('#undo').onclick=undo;$('#redo').onclick=redo;
 document.addEventListener('keydown',e=>{
   if(document.activeElement===$('#title')||e.target.matches('input,select'))return;
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}
-  else if(!e.metaKey&&!e.ctrlKey&&e.key.toLowerCase()==='e'){toggleQuickErase();tempErase=false;syncTools()}
+  else if(!e.metaKey&&!e.ctrlKey&&e.key.toLowerCase()==='e'){toggleQuickErase();tempErase=false;eraseSrc='';syncTools()}
 });
 $('#addPage').onclick=()=>{note().pages.push([]);save();build();requestAnimationFrame(()=>pages[pages.length-1].el.scrollIntoView({behavior:'smooth',block:'start'}))};
 $('#title').oninput=e=>{const n=note();n.title=e.target.value;n.updated=Date.now();save();renderSide()};
@@ -467,6 +476,7 @@ function renderMenu(){
   $('#paperSeg').innerHTML=PAPERS.map(([v,l])=>`<button data-v="${v}" aria-pressed="${n.paper===v}">${l}</button>`).join('');
   $('#speedSeg').innerHTML=[['default','Careful'],['quick','Fast']].map(([v,l])=>`<button data-v="${v}" aria-pressed="${db.speed===v}">${l}</button>`).join('');
   $('#delNote').textContent='Delete note';
+  if(!docsBusy)docsInfo();
   $('#ptap').checked=db.pencilTap!==false;$('#smooth').value=db.smooth??40;$('#smoothV').textContent=(db.smooth??40)+'%';
 }
 $('#ptap').onchange=e=>{db.pencilTap=e.target.checked;save()};
@@ -483,6 +493,94 @@ $('#delNote').onclick=e=>{
   const b=e.currentTarget;if(b.textContent!=='Tap again to delete'){b.textContent='Tap again to delete';return}
   const id=note().id;db.notes=db.notes.filter(n=>n.id!==id);if(!db.notes.length)db.notes.push(mkNote());
   closeMenus();openNote(db.notes.slice().sort((a,b)=>b.updated-a.updated)[0].id);
+};
+
+
+// ---------- Google Docs export ----------
+// Builds an HTML page (page images, what Claude read, flags, fixed mistakes) and has the
+// viewer's Google Drive connector convert it into a new Google Doc.
+let docsBusy=false,mcpP=null;
+function docsMsg(txt,url){
+  const el=$('#docsMsg');el.textContent=txt;
+  if(url&&/^https:\/\//.test(url)){const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent='Open the Doc';el.append(' ',a)}
+}
+function docsInfo(){const g=note().gdoc;g?docsMsg('Last sent '+fmt(g.when)+'.',g.url):docsMsg('Makes a new Google Doc in your Drive with every page, what Red Pen read and the mistakes it flagged.')}
+function pageImg(pi,maxPx,q){
+  const ss=note().pages[pi];if(!ss||!ss.length)return null;
+  let y0=H,y1=0;
+  for(const s of ss){if(s.t==='text'){y0=Math.min(y0,s.y-s.s);y1=Math.max(y1,s.y+s.s*0.3)}else for(const t of s.pts){if(t[1]<y0)y0=t[1];if(t[1]>y1)y1=t[1]}}
+  y0=Math.max(0,y0-40);y1=Math.min(H,Math.max(y1+40,y0+200));
+  const bh=y1-y0,sc=Math.min(1.6,Math.sqrt(maxPx/(W*bh)));
+  const c=document.createElement('canvas');c.width=Math.round(W*sc);c.height=Math.round(bh*sc);
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.setTransform(sc,0,0,sc,0,-y0*sc);paint(g,ss);
+  return{src:c.toDataURL('image/jpeg',q),w:600,h:Math.round(600*bh/W)};
+}
+function docsHtml(imgPx,q){
+  const n=note(),out=[];
+  out.push(`<h1>${esc(n.title||'Untitled')}</h1><p><i>${esc(n.subject)} notes · ${esc(new Date().toLocaleString())} · checked by Red Pen</i></p>`);
+  let any=false;
+  n.pages.forEach((ss,pi)=>{
+    if(!ss.length)return;any=true;const m=M(pi);
+    out.push(`<h2>Page ${pi+1}</h2>`);
+    const im=imgPx?pageImg(pi,imgPx,q):null;
+    if(im)out.push(`<p><img src="${im.src}" width="${im.w}" height="${im.h}"></p>`);
+    if(m.issues.length){
+      out.push('<h3>Flagged by Red Pen</h3><ol>'+m.issues.map(i=>`<li><b>${i.sev==='error'?'Mistake':'Check'}:</b> ${esc(i.quote||'')}<br>${esc(i.problem||'')}${i.fix?`<br><b>Fix:</b> ${esc(i.fix)}`:''}</li>`).join('')+'</ol>');
+    }else if(m.checked===m.rev)out.push('<p>Red Pen found no mistakes on this page.</p>');
+    if(m.transcript)out.push('<h3>What Red Pen read</h3>'+String(m.transcript).split('\n').map(l=>`<p>${esc(l)}</p>`).join(''));
+  });
+  if(!any)return null;
+  const log=n.log||[];
+  if(log.length)out.push('<h2>Mistakes you fixed</h2><ol>'+log.map(i=>`<li>Page ${i.page}: ${esc(i.quote||'')}<br>${esc(i.problem||'')}${i.fix?`<br><b>Fix:</b> ${esc(i.fix)}`:''}</li>`).join('')+'</ol>');
+  if(!imgPx)out.push('<p><i>Page pictures were left out to keep the file small enough to send.</i></p>');
+  return `<html><head><meta charset="utf-8"></head><body>${out.join('')}</body></html>`;
+}
+const DOCS_ERR={
+  needs_reauth:'Google Drive needs to be reconnected. Go to claude.ai Settings → Connectors, reconnect it, then try again.',
+  server_not_connected:"Google Drive isn't connected. Add it in claude.ai Settings → Connectors, then try again.",
+  selection_required:'You have more than one Google Drive connector. Pick one when Claude asks, then try again.',
+  not_in_manifest:'Google Drive is switched off for this app. Turn it back on in the app permissions, then try again.',
+  blocked_by_policy:'Creating Google files is not available from this app for your account.',
+  approval_required:'Sending needs your OK. Open this app in Claude and allow Google Drive when asked.',
+  server_unavailable:"Google Drive didn't answer. The Doc may still have been made, so check Drive before trying again.",
+  upstream_error:"Something went wrong on the way to Google. The Doc may still have been made, so check Drive before trying again.",
+  response_too_large:'Google answered with more than this app can read, but the Doc was probably made. Check Drive.',
+  rate_limited:'Too many requests just now. Wait a few seconds and try again.'
+};
+$('#toDocs').onclick=async()=>{
+  if(docsBusy)return;
+  const n=note();
+  if(!n.pages.some(p=>p.length)){docsMsg('This note is empty. Write something first.');return}
+  const btn=$('#toDocs');docsBusy=true;btn.disabled=true;btn.textContent='Sending to Google Docs…';docsMsg('');
+  try{
+    if(!mcpP)mcpP=window.claude?window.claude.use('mcp').catch(()=>null):Promise.resolve(null);
+    const mcp=await mcpP;
+    if(!mcp){docsMsg('Sending to Google Docs works when this app is open in Claude with Google Drive connected.');return}
+    const fileArgs=await mcp.listTools().then(r=>!!(r&&r.fileArgs)).catch(()=>false);
+    const title=((n.title||'Untitled').trim()||'Untitled')+' (Red Pen notes)';
+    let input;
+    if(fileArgs){
+      const html=docsHtml(1.2e6,0.88);
+      input={title,contentMimeType:'text/html',base64Content:{$file:{data:new Blob([html],{type:'text/html'}),name:'red-pen-notes.html',type:'text/html'}}};
+    }else{
+      // no file route: send the page inline, shrinking pictures until it fits the 1 MB call limit
+      let html=null;
+      for(const [px,q] of [[8e5,0.82],[3.5e5,0.72],[1.5e5,0.6],[0,0]]){html=docsHtml(px,q);if(new Blob([html]).size<900000)break}
+      input={title,contentMimeType:'text/html',textContent:html};
+    }
+    const res=await mcp.callTool('Google Drive','create_file',input);
+    const f=(res&&res.payload)||{};
+    const url=typeof f.viewUrl==='string'&&/^https:\/\//.test(f.viewUrl)?f.viewUrl:(f.id?'https://docs.google.com/document/d/'+encodeURIComponent(f.id)+'/edit':'');
+    n.gdoc={url,when:Date.now()};save();
+    docsMsg('Done. Saved to your Google Drive as “'+title+'”.',url);
+    toast('Sent to Google Docs');
+  }catch(e){
+    const c=e&&e.code;
+    if(c==='tool_error')docsMsg('Google Drive refused the file: '+String(e.message||'unknown reason').slice(0,200));
+    else if(c==='held_export')docsMsg(e.message||'Connectors are not available for this app here.');
+    else if(['not_granted','capability_disabled','capability_removed'].includes(c))docsMsg('Sending to Google Docs is not available in this view. Open the app in Claude with Google Drive connected.');
+    else docsMsg(DOCS_ERR[c]||"Couldn't send to Google Docs. Check your Drive before trying again, in case it was made.");
+  }finally{docsBusy=false;btn.disabled=false;btn.textContent='Send this note to Google Docs'}
 };
 
 // ---------- red pen panel ----------
