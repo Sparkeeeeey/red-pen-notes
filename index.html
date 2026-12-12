@@ -134,6 +134,11 @@ details pre{white-space:pre-wrap;font:22px/1.2 Caveat,cursive;color:var(--ink);-
 }
 @media(max-width:999px){#panel{position:absolute;right:0;top:0;bottom:0;z-index:20;box-shadow:-8px 0 30px #0002;max-width:92vw}}
 @media(max-width:600px){#chip span{display:none}#chip{padding:0 10px}.div{display:none}}
+#fsExit{display:none}
+#app.fs{grid-template-columns:0 minmax(0,1fr)!important}
+#app.fs #side,#app.fs #scrim,#app.fs #navbar{display:none!important}
+#app.fs #tools{padding-top:calc(6px + env(safe-area-inset-top))}
+#app.fs #fsExit{display:grid;margin-left:6px;border:1px solid var(--line);background:var(--card)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <div id="app">
@@ -148,6 +153,7 @@ details pre{white-space:pre-wrap;font:22px/1.2 Caveat,cursive;color:var(--ink);-
       <button class="ib" id="sideBtn" aria-label="Show notes library"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
       <input id="title" aria-label="Note title" autocomplete="off" spellcheck="false">
       <button id="chip" aria-label="Red Pen feedback"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg><b></b><span id="chipTx">Red Pen</span></button>
+      <button class="ib" id="fsBtn" aria-label="Full screen" title="Full screen (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
       <button class="ib" id="moreBtn" aria-label="Note settings" aria-haspopup="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button>
     </div>
     <div id="tools" role="toolbar" aria-label="Writing tools">
@@ -159,6 +165,7 @@ details pre{white-space:pre-wrap;font:22px/1.2 Caveat,cursive;color:var(--ink);-
       <button class="ib" id="redo" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/></svg></button>
       <span class="div"></span>
       <div id="ctx"></div>
+      <button class="ib" id="fsExit" aria-label="Exit full screen" title="Exit full screen (F)"><svg viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
     </div>
     <div id="work">
       <div id="desk"><div id="stack"></div><button id="addPage"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add page</button></div>
@@ -586,6 +593,35 @@ $('#toDocs').onclick=async()=>{
 // ---------- red pen panel ----------
 const panel=$('#panel');
 function setPanel(o){panel.hidden=!o;requestAnimationFrame(()=>pages.forEach(sizePage))}
+// ---------- full screen ----------
+// Hides the notes library, title bar and feedback panel, and asks the browser for real
+// full screen too. Inside some viewers the browser refuses that, and the app still goes chrome-free.
+let fsPanel=false;
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+function setFs(on){
+  if(on===app.classList.contains('fs'))return;
+  if(on){
+    fsPanel=!panel.hidden;setPanel(false);closeMenus();app.classList.add('fs');
+    const el=document.documentElement,req=el.requestFullscreen||el.webkitRequestFullscreen;
+    if(req){try{const r=req.call(el);if(r&&r.catch)r.catch(()=>{})}catch(e){}}
+    toast('Full screen. Tap the shrink button at the end of the toolbar (or press F) to leave.');
+  }else{
+    app.classList.remove('fs');if(fsPanel)setPanel(true);
+    if(fsEl()){const ex=document.exitFullscreen||document.webkitExitFullscreen;try{const r=ex.call(document);if(r&&r.catch)r.catch(()=>{})}catch(e){}}
+  }
+  requestAnimationFrame(()=>pages.forEach(sizePage));
+}
+let fsWas=false;
+const fsChange=()=>{const now=!!fsEl();if(fsWas&&!now)setFs(false);fsWas=now};
+document.addEventListener('fullscreenchange',fsChange);document.addEventListener('webkitfullscreenchange',fsChange);
+$('#fsBtn').onclick=()=>setFs(true);
+$('#fsExit').onclick=()=>setFs(false);
+document.addEventListener('keydown',e=>{
+  if(document.activeElement===$('#title')||e.target.matches('input,select,textarea')||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key.toLowerCase()==='f'){e.preventDefault();setFs(!app.classList.contains('fs'))}
+  else if(e.key==='Escape'&&app.classList.contains('fs')&&!fsEl())setFs(false);
+});
+
 $('#chip').onclick=()=>setPanel(panel.hidden);
 $('#closePanel').onclick=()=>setPanel(false);
 $('#live').checked=db.live!==false;
