@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Red Pen notes</title>
+<meta name="claude:search" content="A handwriting note-taking app for iPad and Apple Pencil that checks math and science notes while you write. It has a notes library sidebar with subjects, a slim toolbar with pen, highlighter and eraser, and continuously scrolling pages on grid, lined or dotted paper. When you pause, Claude reads the page and circles mistakes in red with a short explanation and the corrected step, like a tutor marking your work.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--desk:light-dark(#e6e6ea,#0e0e10);--chrome:light-dark(#f9f9fa,#1c1c1e);--side:light-dark(#f1f1f4,#161618);--ink:light-dark(#1d1d1f,#f2f2f4);--muted:light-dark(#6e6e73,#9d9da3);--line:light-dark(#dcdce1,#333336);--sel:light-dark(#e3e3e8,#2e2e31);--card:light-dark(#fff,#232326);--red:#e03131;--amber:#e8890c;--blue:#1f5fbf;--paper:#fdfdfb}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;border-radius:10px;min-height:44px;padding:0 12px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #74c0fc;outline-offset:1px}
+button:disabled{opacity:.35;cursor:default}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+.ib{width:44px;padding:0;display:grid;place-items:center;color:var(--ink)}
+.ib:hover:not(:disabled){background:var(--sel)}
+#app{height:100dvh;display:grid;grid-template-columns:0 minmax(0,1fr);transition:grid-template-columns .25s}
+#app.side-open{grid-template-columns:290px minmax(0,1fr)}
+/* sidebar */
+#side{background:var(--side);border-right:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+.sh{display:flex;align-items:center;gap:6px;padding:12px 10px 6px 18px}
+.sh h2{margin:0;font-size:28px;font-weight:800;flex:1;letter-spacing:-.3px}
+#subjects{padding:4px 10px;border-bottom:1px solid var(--line)}
+.sb{display:flex;width:100%;align-items:center;gap:10px;text-align:start;font-weight:500;padding:0 10px;min-height:40px}
+.sb i{width:10px;height:10px;border-radius:3px;background:var(--c);flex:none}
+.sb span{flex:1}.sb small{color:var(--muted)}
+.sb[aria-current=true]{background:var(--sel);font-weight:700}
+#notes{overflow:auto;flex:1;padding:8px 10px 20px}
+.ni{display:block;width:100%;text-align:start;padding:10px 12px;margin-bottom:4px;min-height:58px}
+.ni b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ni small{color:var(--muted);font-size:13px}
+.ni[aria-current=true]{background:var(--card);box-shadow:0 1px 3px #0001,0 0 0 1px var(--line)}
+#scrim{display:none}
+/* main */
+#main{grid-column:2;grid-row:1;display:flex;flex-direction:column;min-height:0;height:100dvh}
+#navbar{background:var(--chrome);display:flex;align-items:center;gap:4px;padding:calc(4px + env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 2px max(8px,env(safe-area-inset-left))}
+#title{flex:1;border:0;background:transparent;font-size:17px;font-weight:700;text-align:center;min-height:40px;border-radius:8px;padding:0 8px;-webkit-user-select:text;user-select:text}
+#title:hover{background:var(--sel)}
+#chip{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;border:1px solid var(--line);background:var(--card);border-radius:22px;padding:0 14px 0 10px}
+#chip b{width:10px;height:10px;border-radius:50%;background:var(--muted)}
+#chip.busy b{background:var(--blue);animation:blink 1s infinite}
+#chip.bad b{background:var(--red)}#chip.warn b{background:var(--amber)}#chip.good b{background:var(--blue)}
+#chip.bad{color:var(--red)}
+#chip svg{width:20px;height:20px;color:var(--red)}
+@keyframes blink{50%{opacity:.25}}
+#tools{background:var(--chrome);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 4px;padding:2px 10px 6px}
+.tool[aria-pressed=true]{background:var(--sel);color:var(--blue)}
+.div{width:1px;height:26px;background:var(--line);margin:0 6px}
+#ctx{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
+.sw{width:40px;padding:0;display:grid;place-items:center}
+.sw i{width:22px;height:22px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px #0002}
+.sw[aria-pressed=true] i{box-shadow:0 0 0 2px var(--chrome),0 0 0 4px var(--c)}
+.sz{width:40px;padding:0;display:grid;place-items:center}
+.sz i{border-radius:50%;background:var(--ink);width:var(--d);height:var(--d)}
+.sz[aria-pressed=true]{background:var(--sel)}
+.hintx{color:var(--muted);font-size:14px;padding:0 8px}
+#work{flex:1;min-height:0;display:flex;position:relative}
+#desk{flex:1;overflow:auto;touch-action:none;overscroll-behavior:contain;padding:20px 14px 60px;-webkit-overflow-scrolling:touch}
+#stack{--z:1;width:calc(100% * var(--z));margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:22px}
+.pw{position:relative;width:100%;max-width:calc(900px * var(--z));aspect-ratio:1000/1333;background-color:var(--paper);box-shadow:0 1px 2px #0002,0 10px 30px #0000001f;border-radius:3px}
+.pw.grid{background-image:linear-gradient(#dfe7f1 1px,transparent 1px),linear-gradient(90deg,#dfe7f1 1px,transparent 1px);background-size:4% 3.0008%}
+.pw.lined{background-image:linear-gradient(90deg,transparent 9%,#f5c2c7 9%,#f5c2c7 calc(9% + 1px),transparent calc(9% + 1px)),linear-gradient(transparent calc(100% - 1px),#cfdcec calc(100% - 1px));background-size:100% 100%,100% 3.6009%}
+.pw.dotted{background-image:radial-gradient(circle,#c3c9d3 1.2px,transparent 1.6px);background-size:4% 3.0008%}
+.pw canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.flags{position:absolute;inset:0;pointer-events:none;transition:opacity .25s}
+.flags.stale{opacity:.4}
+.pn{position:absolute;right:14px;bottom:10px;color:#a0a0a6;font-size:13px;pointer-events:none}
+.hint{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;text-align:center;color:#8e8e93;font:600 34px/1.2 Caveat,cursive;padding:20%}
+.hint[hidden]{display:none}
+.box{position:absolute;border:3px solid var(--red);border-radius:14px;background:#e0313112}
+.box.check{border-style:dashed;border-color:var(--amber);background:#e8890c10}
+.box.pulse{animation:pulse 1s ease 2}
+@keyframes pulse{50%{background:#ffe06688;transform:scale(1.03)}}
+.tag{position:absolute;pointer-events:auto;width:34px;height:34px;min-height:0;margin:-17px 0 0 -6px;border-radius:50%;background:var(--red);color:#fff;font:700 22px/34px Caveat,cursive;text-align:center;padding:0;box-shadow:0 2px 6px #0003}
+.tag.check{background:var(--amber)}
+#addPage{display:flex;align-items:center;gap:8px;margin:24px auto 0;color:var(--muted);font-weight:600;border:1.5px dashed var(--line);border-radius:12px;padding:0 20px}
+#addPage svg{width:20px;height:20px}
+/* red pen panel */
+#panel{width:350px;flex:none;background:var(--chrome);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+#panel[hidden]{display:none}
+.ph{display:flex;align-items:center;gap:8px;padding:12px 10px 6px 16px}
+.ph h3{margin:0;flex:1;font:700 30px/1 Caveat,cursive;color:var(--red)}
+#stx{margin:0 16px;color:var(--muted);font-size:15px}
+.prow{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line)}
+#go{background:var(--red);color:#fff;font-weight:700;flex:1}
+.live{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;cursor:pointer;min-height:44px}
+.live input{appearance:none;width:50px;height:30px;border-radius:15px;background:light-dark(#d1d1d6,#48484a);position:relative;margin:0;cursor:pointer;transition:background .2s;flex:none}
+.live input::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform .2s}
+.live input:checked{background:#34c759}.live input:checked::after{transform:translateX(20px)}
+#list{overflow:auto;flex:1;padding:4px 14px 20px}
+.pg{margin:16px 2px 2px;font-size:13px;font-weight:700;color:var(--muted)}
+.card{border:1px solid var(--line);border-left:5px solid var(--red);border-radius:12px;padding:12px 14px;margin:10px 0;cursor:pointer;background:var(--card)}
+.card.check{border-left-color:var(--amber)}
+.card .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--red);color:#fff;font:700 18px Caveat,cursive;margin-right:8px}
+.card.check .n{background:var(--amber)}
+.q{font:600 24px/1.15 Caveat,cursive;margin:6px 0 4px;word-break:break-word}
+.p{margin:0 0 6px;font-size:15px}
+.fx{font:700 24px/1.15 Caveat,cursive;color:var(--blue);margin:0 0 8px;word-break:break-word}
+.card button{min-height:34px;font-size:14px;color:var(--muted);border:1px solid var(--line)}
+.note{color:var(--muted);font-size:14px;margin:12px 2px}
+details{margin:12px 2px;color:var(--muted);font-size:14px}
+details pre{white-space:pre-wrap;font:22px/1.2 Caveat,cursive;color:var(--ink);-webkit-user-select:text;user-select:text}
+/* menu */
+#menu{position:fixed;top:calc(52px + env(safe-area-inset-top));right:10px;width:300px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px #0003;padding:12px;z-index:30}
+#menu[hidden]{display:none}
+.lab{font-size:13px;font-weight:700;color:var(--muted);margin:10px 4px 6px}
+#menu select{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--chrome);padding:0 10px}
+.seg{display:flex;background:var(--sel);border-radius:10px;padding:3px;gap:2px}
+.seg button{flex:1;min-height:38px;font-size:14px;font-weight:600;padding:0 4px}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px #0002}
+.mi{display:block;width:100%;text-align:start;font-weight:600;margin-top:4px}
+.mi:hover{background:var(--sel)}
+.danger{color:var(--red)}
+.rng{display:flex;align-items:center;gap:10px;padding:0 4px}
+.rng input{flex:1;accent-color:var(--blue);min-height:44px;margin:0}
+.rng output{width:40px;text-align:end;font-weight:600;color:var(--muted);font-size:14px}
+.card.gone{border-left-color:var(--muted);cursor:default}
+.card.gone .n{background:var(--muted);font:700 14px system-ui}
+.card.gone strong{font-size:14px;color:var(--muted);font-weight:600}
+.logh{display:flex;align-items:center;justify-content:space-between;margin:22px 2px 0;font-size:13px;font-weight:700;color:var(--muted)}
+.logh button{min-height:36px;font-size:13px;color:var(--muted);padding:0 8px}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1d1d1f;color:#fff;padding:10px 18px;border-radius:22px;font-weight:600;font-size:15px;z-index:50;box-shadow:0 6px 20px #0004;pointer-events:none;max-width:90vw;text-align:center}
+#toast[hidden]{display:none}
+@media(max-width:1099px){
+  #app,#app.side-open{grid-template-columns:0 minmax(0,1fr)}
+  #side{position:fixed;inset:0 auto 0 0;width:290px;z-index:40;transform:translateX(-100%);transition:transform .25s;box-shadow:0 0 40px #0003}
+  #app.side-open #side{transform:none}
+  #app.side-open #scrim{display:block;position:fixed;inset:0;background:#0004;z-index:35}
+}
+@media(max-width:999px){#panel{position:absolute;right:0;top:0;bottom:0;z-index:20;box-shadow:-8px 0 30px #0002;max-width:92vw}}
+@media(max-width:600px){#chip span{display:none}#chip{padding:0 10px}.div{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div id="app">
+  <nav id="side" aria-label="Notes library">
+    <div class="sh"><h2>Notes</h2><button class="ib" id="newNote" aria-label="New note"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    <div id="subjects"></div>
+    <div id="notes"></div>
+  </nav>
+  <div id="scrim"></div>
+  <section id="main">
+    <div id="navbar">
+      <button class="ib" id="sideBtn" aria-label="Show notes library"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
+      <input id="title" aria-label="Note title" autocomplete="off" spellcheck="false">
+      <button id="chip" aria-label="Red Pen feedback"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg><b></b><span id="chipTx">Red Pen</span></button>
+      <button class="ib" id="moreBtn" aria-label="Note settings" aria-haspopup="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button>
+    </div>
+    <div id="tools" role="toolbar" aria-label="Writing tools">
+      <button class="ib tool" data-t="pen" aria-label="Pen" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg></button>
+      <button class="ib tool" data-t="hl" aria-label="Highlighter" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 14l-4 6h6l1.5-2.5"/><path d="M8 13L15 3l5 3.5-7 10z"/></svg></button>
+      <button class="ib tool" data-t="erase" aria-label="Eraser" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 20h12"/><path d="M4.5 14.5l9-9a2 2 0 012.8 0l3.2 3.2a2 2 0 010 2.8L12 19H8z"/><path d="M9 10l5 5"/></svg></button>
+      <span class="div"></span>
+      <button class="ib" id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button>
+      <button class="ib" id="redo" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/></svg></button>
+      <span class="div"></span>
+      <div id="ctx"></div>
+    </div>
+    <div id="work">
+      <div id="desk"><div id="stack"></div><button id="addPage"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add page</button></div>
+      <aside id="panel" aria-label="Red Pen feedback">
+        <div class="ph"><h3>Red Pen</h3><button class="ib" id="closePanel" aria-label="Close feedback"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+        <p id="stx" role="status">Starting up…</p>
+        <div class="prow"><button id="go">Check now</button><label class="live"><input type="checkbox" id="live"> Live</label></div>
+        <div id="list"></div>
+      </aside>
+    </div>
+  </section>
+  <div id="menu" hidden role="dialog" aria-label="Note settings">
+    <div class="lab">Subject</div><select id="subj"></select>
+    <div class="lab">Paper</div><div class="seg" id="paperSeg"></div>
+    <div class="lab">Handwriting smoothing</div><div class="rng"><input type="range" id="smooth" min="0" max="100" step="5" aria-label="Handwriting smoothing"><output id="smoothV"></output></div>
+    <div class="lab">Red Pen checking</div><div class="seg" id="speedSeg"></div>
+    <div class="lab">Gestures</div>
+    <label class="live" style="justify-content:space-between;padding:0 4px">Pencil tip double-tap → eraser<input type="checkbox" id="ptap"></label>
+    <p class="note" style="margin:2px 4px 0">One-finger double-tap undoes. Two fingers pinch to zoom.</p>
+    <p class="note" id="diag" style="margin:6px 4px 0;font-size:13px"></p>
+    <div class="lab">Page</div>
+    <button class="mi" id="zoomReset">Reset zoom to 100%</button>
+    <button class="mi" id="clearPg">Clear current page</button>
+    <button class="mi danger" id="delNote">Delete note</button>
+  </div>
+  <div id="toast" role="status" hidden></div>
+</div>
+<script>
+{
+const W=1000,H=1333,KEY='redpen.v2',OLD='redpen.v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const SUBJ=[['Math','#1f5fbf'],['Physics','#7048e8'],['Chemistry','#e8590c'],['Biology','#2f9e44'],['Engineering','#495057'],['Mixed STEM','#d6336c']];
+const PENC=['#1d1d1f','#1f5fbf','#d6336c','#2f9e44','#7048e8','#e8590c'];
+const HLC=['#ffd43b','#8ce99a','#faa2c1','#74c0fc'];
+const SIZES={pen:[2,3.2,5],hl:[14,22,32]};
+const PAPERS=[['grid','Grid'],['lined','Lined'],['dotted','Dotted'],['blank','Blank']];
+const EXAMPLE=[['Calc review: derivatives',52,110],['f(x) = 3x^2 + 5x - 7',46,210],["f'(x) = 6x + 5x",46,280],['Physics: Newton 2nd law, F = ma',46,400],['m = 2 kg,  a = 3 m/s^2',46,470],['F = 2 x 3 = 5 N',46,540],['Chem: 2H2 + O2 -> H2O',46,660]];
+const uid=()=>Math.random().toString(36).slice(2,10);
+const mkNote=o=>Object.assign({id:uid(),title:'Untitled',subject:'Mixed STEM',paper:'grid',updated:Date.now(),pages:[[]]},o);
+
+let db=null;
+try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!db||!Array.isArray(db.notes)||!db.notes.length){
+  let old=null;try{old=JSON.parse(localStorage.getItem(OLD))}catch(e){}
+  db={notes:[],cur:null,filter:'All notes',live:true,speed:'default',tool:'pen',pen:{c:PENC[0],s:1},hl:{c:HLC[0],s:1}};
+  if(old&&Array.isArray(old.pages)&&old.pages.some(p=>p.length)){
+    db.notes.push(mkNote({title:'My notes',subject:old.subject||'Mixed STEM',paper:old.paper||'grid',pages:old.pages,example:!!old.example}));
+    if(old.color)db.pen.c=old.color;
+  }else db.notes.push(mkNote({title:'Example: try Red Pen',example:true,pages:[EXAMPLE.map(([str,s,y])=>({t:'text',str,s,x:90,y,c:'#1d1d1f'}))]}));
+  db.cur=db.notes[0].id;
+}
+const note=()=>db.notes.find(n=>n.id===db.cur)||db.notes[0];
+const meta={},Us={},Rs={};
+const M=pi=>{const k=note().id+':'+pi;return meta[k]||(meta[k]={rev:0,checked:-1,issues:[],dismissed:[]})};
+const U=()=>Us[note().id]||(Us[note().id]=[]),R=()=>Rs[note().id]||(Rs[note().id]=[]);
+let pages=[],cur=null,er=null,penSeen=false,pencilOnly=false,pan=null,timer=0,busy=false,ctl=null,sample=null,sampleState='wait',saveT=0,lastPi=0,flash=null,raf=0,prevTool='pen',tempErase=false,lastTap=0,toastT=0;
+if(db.tool==='erase')db.tool='pen';
+const stack=$('#stack'),desk=$('#desk'),list=$('#list'),app=$('#app');
+
+function flush(){clearTimeout(saveT);try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
+function save(){clearTimeout(saveT);saveT=setTimeout(function w(){if(cur||er){saveT=setTimeout(w,700);return}flush()},1500)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+window.addEventListener('pagehide',flush);
+
+// ---------- ink ----------
+const mctx=document.createElement('canvas').getContext('2d');
+function textW(s){mctx.font=s.s+'px Caveat';return mctx.measureText(s.str).width}
+function drawStroke(c,s){
+  if(s.t==='text'){c.fillStyle=s.c;c.font=s.s+'px Caveat';c.textBaseline='alphabetic';c.fillText(s.str,s.x,s.y);return}
+  const p=s.pts;c.strokeStyle=s.c;c.fillStyle=s.c;c.lineCap='round';c.lineJoin='round';
+  if(s.hl){c.globalAlpha=.4;c.lineWidth=s.w;c.lineCap='butt';c.beginPath();c.moveTo(p[0][0],p[0][1]);for(const q of p)c.lineTo(q[0],q[1]);if(p.length===1)c.lineTo(p[0][0]+1,p[0][1]);c.stroke();c.globalAlpha=1;return}
+  if(p.length===1){c.beginPath();c.arc(p[0][0],p[0][1],s.w*(0.45+p[0][2])/2,0,7);c.fill();return}
+  if(p.length===2){c.lineWidth=s.w*(0.45+p[1][2]);c.beginPath();c.moveTo(p[0][0],p[0][1]);c.lineTo(p[1][0],p[1][1]);c.stroke();return}
+  // quadratic curves through segment midpoints: smooth joins, width follows pressure
+  const n=p.length,wq=i=>Math.round(s.w*(0.45+p[i][2])*4)/4;
+  let ax=p[0][0],ay=p[0][1],lw=wq(1);c.lineWidth=lw;c.beginPath();c.moveTo(ax,ay);
+  for(let i=1;i<n-1;i++){
+    const w=wq(i);if(w!==lw){c.stroke();lw=w;c.lineWidth=w;c.beginPath();c.moveTo(ax,ay)}
+    const bx=(p[i][0]+p[i+1][0])/2,by=(p[i][1]+p[i+1][1])/2;c.quadraticCurveTo(p[i][0],p[i][1],bx,by);ax=bx;ay=by;
+  }
+  const lw2=wq(n-1);if(lw2!==lw){c.stroke();c.lineWidth=lw2;c.beginPath();c.moveTo(ax,ay)}
+  c.lineTo(p[n-1][0],p[n-1][1]);c.stroke();
+}
+function paint(c,ss){for(const s of ss)if(s.hl)drawStroke(c,s);for(const s of ss)if(!s.hl)drawStroke(c,s)}
+function renderPage(p){
+  if(!p||!p.vis)return;const c=p.ctx;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,p.cv.width,p.cv.height);c.setTransform(p.k*p.dpr,0,0,p.k*p.dpr,0,0);
+  const ss=note().pages[p.i]||[];paint(c,cur&&cur.pi===p.i?[...ss,cur.s]:ss);
+}
+// iPad Safari caps canvas size, so a zoomed-in page trades some sharpness for staying under ~6M pixels
+function sizePage(p){if(!p.vis)return;const r=p.el.getBoundingClientRect();p.dpr=Math.min(window.devicePixelRatio||1,Math.sqrt(6e6/Math.max(1,r.width*r.height)));p.k=r.width/W;p.cv.width=Math.round(r.width*p.dpr);p.cv.height=Math.round(r.height*p.dpr);renderPage(p)}
+const ro=new ResizeObserver(es=>{for(const e of es){const p=pages.find(q=>q.el===e.target);if(p)sizePage(p)}});
+// pages far off screen give their canvas memory back
+const io=new IntersectionObserver(es=>{for(const e of es){const p=pages.find(q=>q.el===e.target);if(!p)continue;p.vis=e.isIntersecting;if(p.vis)sizePage(p);else{p.cv.width=1;p.cv.height=1}}},{root:desk,rootMargin:'120% 60%'});
+
+function build(){
+  const n=note();ro.disconnect();io.disconnect();
+  stack.innerHTML=n.pages.map((_,i)=>`<div class="pw ${esc(n.paper)}"><canvas></canvas><div class="flags"></div></div>`).join('');
+  pages=[...stack.children].map((el,i)=>{const cv=el.querySelector('canvas');return{el,cv,ctx:cv.getContext('2d'),ov:el.querySelector('.flags'),k:1,dpr:1,i,vis:true}});
+  for(const p of pages){ro.observe(p.el);io.observe(p.el);bind(p)}
+  $('#title').value=n.title;showIssues();syncTools();setStatus();
+}
+function pt(p,e,r=p.cv.getBoundingClientRect()){const pr=e.pointerType==='pen'?(e.pressure||0.5):0.5;return[Math.round((e.clientX-r.left)/r.width*W*10)/10,Math.round((e.clientY-r.top)/r.height*H*10)/10,Math.round(pr*100)/100]}
+function hits(s,x,y,r){
+  if(s.t==='text'){const w=textW(s);return x>s.x-r&&x<s.x+w+r&&y>s.y-s.s*0.8-r&&y<s.y+s.s*0.25+r}
+  const rr=(r+s.w/2)**2;return s.pts.some(q=>(q[0]-x)**2+(q[1]-y)**2<rr)
+}
+function bind(p){
+  const cv=p.cv;
+  cv.addEventListener('pointerdown',e=>{
+    diag.down[e.pointerType]=(diag.down[e.pointerType]||0)+1;diag.coal=!!e.getCoalescedEvents;
+    if(!p.vis){p.vis=true;sizePage(p)}
+    if(e.pointerType==='pen'&&!penSeen){penSeen=true;pencilOnly=true}
+    if(e.pointerType==='touch'&&(pencilOnly||touches.size>0))return; // fingers pan and zoom (handled on the desk)
+    if(cur||er)return;
+    e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}clearTimeout(timer);closeMenus();
+    const rect=p.cv.getBoundingClientRect(),q=pt(p,e,rect),touch=e.pointerType==='touch';
+    if(db.tool==='erase'||(e.pointerType==='pen'&&(e.buttons&32))){er={id:e.pointerId,touch,pi:p.i,before:note().pages[p.i],rect,g:gest(e,q)};eraseAt(p,q)}
+    else{const hl=db.tool==='hl',o=hl?db.hl:db.pen;cur={id:e.pointerId,touch,pi:p.i,raw:q,rect,g:gest(e,q),s:{c:o.c,w:SIZES[db.tool][o.s]*(hl||e.pointerType==='pen'?1:1.1),hl:hl||undefined,pts:[q]}}}
+    if(cur&&!cur.s.hl){p.ctx.setTransform(p.k*p.dpr,0,0,p.k*p.dpr,0,0);drawStroke(p.ctx,cur.s)}
+  });
+  cv.addEventListener('pointermove',e=>{
+    if(e.pointerType==='pen'&&e.buttons)diag.move++;
+    if(!(cur&&cur.pi===p.i&&cur.id===e.pointerId)&&!(er&&er.pi===p.i&&er.id===e.pointerId))return;
+    const evs=(e.getCoalescedEvents&&e.getCoalescedEvents())||[];
+    const a=1-0.88*smoothAmt();
+    const g=(cur||er).g,rc=(cur||er).rect;
+    for(const ev of (evs.length?evs:[e])){const q=pt(p,ev,rc);if(Math.hypot(q[0]-g.x,q[1]-g.y)>5)g.moved=true;if(cur){cur.raw=q;const pts=cur.s.pts,l=pts[pts.length-1];const sq=[l[0]+a*(q[0]-l[0]),l[1]+a*(q[1]-l[1]),Math.round((l[2]+a*(q[2]-l[2]))*100)/100];if((l[0]-sq[0])**2+(l[1]-sq[1])**2>0.6)pts.push(sq.map((v,i)=>i<2?Math.round(v*10)/10:v))}else eraseAt(p,q)}
+    if(cur){
+      if(cur.s.hl){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>renderPage(p))}
+      else{p.ctx.setTransform(p.k*p.dpr,0,0,p.k*p.dpr,0,0);const pts=cur.s.pts;drawStroke(p.ctx,{...cur.s,pts:pts.slice(Math.max(0,pts.length-(evs.length||1)-1))})}
+    }
+  });
+  const end=e=>{
+    if(e.pointerType==='pen')e.type==='pointercancel'?diag.cancel++:diag.up++;
+    if(cur&&cur.pi===p.i&&cur.id===e.pointerId){const s=cur.s,g=cur.g,l=s.pts[s.pts.length-1],r=cur.raw;if(r&&s.pts.length>1&&(l[0]-r[0])**2+(l[1]-r[1])**2>1)s.pts.push(r);cur=null;commit(p.i,[...note().pages[p.i],s],!s.hl);if(!s.hl&&p.vis){p.ctx.setTransform(p.k*p.dpr,0,0,p.k*p.dpr,0,0);drawStroke(p.ctx,s)}
+      if(isTap(g,e)&&penTap(p.i,g)){schedule();return}
+      const n=note();if(p.i===n.pages.length-1&&!s.hl&&s.pts.some(q=>q[1]>H*0.82)){n.pages.push([]);save();const top=desk.scrollTop,left=desk.scrollLeft;build();desk.scrollTop=top;desk.scrollLeft=left}}
+    else if(er&&er.pi===p.i&&er.id===e.pointerId){
+      const b=er.before,g=er.g;er=null;const erased=b!==note().pages[p.i];
+      if(erased){U().push({pi:p.i,prev:b});R().length=0;changed(p.i)}
+      const tap=isTap(g,e),toggled=tap&&penTap(p.i,g);
+      // a quick eraser lasts one real erase stroke; a bare tap (maybe the first half of a double-tap) keeps it
+      if(tempErase&&!toggled&&!(tap&&!erased)){tempErase=false;db.tool=prevTool;syncTools();toast('')}
+    }
+    else return;
+    schedule();
+  };
+  cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+}
+
+// ---------- fingers: one pans, two pinch-zoom, double-tap toggles the eraser ----------
+const diag={down:{},move:0,up:0,cancel:0,coal:null};
+const stopNative=e=>{if(e.cancelable&&!e.target.closest('button'))e.preventDefault()};
+desk.addEventListener('touchstart',stopNative,{passive:false});
+desk.addEventListener('touchmove',stopNative,{passive:false});
+for(const g of ['gesturestart','gesturechange'])document.addEventListener(g,e=>{if(e.cancelable)e.preventDefault()},{passive:false});
+const ZMIN=0.5,ZMAX=2.5,touches=new Map();let pinch=null,tpan=null,pinched=false;
+function setZoom(z){db.zoom=Math.round(Math.min(ZMAX,Math.max(ZMIN,z))*100)/100;stack.style.setProperty('--z',db.zoom);save()}
+function zoomAbout(z,cx,cy){const r=stack.getBoundingClientRect(),ox=cx-r.left,oy=cy-r.top,z0=db.zoom||1;setZoom(z);const k=db.zoom/z0,n=stack.getBoundingClientRect();desk.scrollLeft+=n.left+ox*k-cx;desk.scrollTop+=n.top+oy*k-cy}
+desk.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='touch')return;
+  touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(touches.size===2){
+    if(cur&&cur.touch){const p=pages[cur.pi];cur=null;renderPage(p)}
+    if(er&&er.touch){note().pages[er.pi]=er.before;const p=pages[er.pi];er=null;renderPage(p)}
+    tpan=null;pinched=true;
+    const [a,b]=[...touches.values()],r=stack.getBoundingClientRect(),cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
+    pinch={d0:Math.hypot(a.x-b.x,a.y-b.y)||1,cx,cy,ox:cx-r.left,oy:cy-r.top,z0:db.zoom||1,r:1,dx:0,dy:0};
+    stack.style.transformOrigin=pinch.ox+'px '+pinch.oy+'px';
+  }else if(touches.size===1&&(pencilOnly||!e.target.closest('canvas'))){
+    pinched=false;tpan={id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:performance.now(),moved:false};
+  }
+});
+desk.addEventListener('pointermove',e=>{
+  if(e.pointerType!=='touch'||!touches.has(e.pointerId))return;
+  touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch&&touches.size>=2){
+    const [a,b]=[...touches.values()];
+    pinch.r=Math.min(ZMAX/pinch.z0,Math.max(ZMIN/pinch.z0,Math.hypot(a.x-b.x,a.y-b.y)/pinch.d0));
+    pinch.dx=(a.x+b.x)/2-pinch.cx;pinch.dy=(a.y+b.y)/2-pinch.cy;
+    stack.style.transform=`translate(${pinch.dx}px,${pinch.dy}px) scale(${pinch.r})`;
+    toast(Math.round(pinch.z0*pinch.r*100)+'%');
+  }else if(tpan&&e.pointerId===tpan.id){
+    desk.scrollLeft-=e.clientX-tpan.x;desk.scrollTop-=e.clientY-tpan.y;tpan.x=e.clientX;tpan.y=e.clientY;
+    if(Math.hypot(e.clientX-tpan.x0,e.clientY-tpan.y0)>12)tpan.moved=true;
+  }
+});
+function endPinch(){
+  const p=pinch;pinch=null;stack.style.transform='';stack.style.transformOrigin='';
+  let z=p.z0*p.r;if(Math.abs(z-1)<0.07)z=1;
+  setZoom(z);const k=db.zoom/p.z0,r=stack.getBoundingClientRect();
+  desk.scrollLeft+=r.left+p.ox*k-(p.cx+p.dx);desk.scrollTop+=r.top+p.oy*k-(p.cy+p.dy);
+}
+const tend=e=>{
+  if(e.pointerType!=='touch'||!touches.has(e.pointerId))return;
+  touches.delete(e.pointerId);
+  if(pinch&&touches.size<2)endPinch();
+  if(tpan&&e.pointerId===tpan.id){
+    const tp=tpan;tpan=null;
+    if(!pinched&&e.type==='pointerup'&&!tp.moved&&performance.now()-tp.t<300){const now=performance.now();if(now-lastTap<400){lastTap=0;if(U().length){undo();toast('Undo')}else toast('Nothing to undo')}else lastTap=now}
+  }
+  if(!touches.size)pinched=false;
+};
+desk.addEventListener('pointerup',tend);desk.addEventListener('pointercancel',tend);
+// trackpad pinch / ctrl+scroll on a computer
+desk.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();zoomAbout((db.zoom||1)*Math.exp(-e.deltaY*0.004),e.clientX,e.clientY)},{passive:false});
+function eraseAt(p,[x,y]){const n=note(),ss=n.pages[p.i],keep=ss.filter(s=>!hits(s,x,y,12));if(keep.length!==ss.length){n.pages[p.i]=keep;renderPage(p)}}
+function commit(pi,next,drawn){const n=note();U().push({pi,prev:n.pages[pi]});R().length=0;n.pages[pi]=next;changed(pi,drawn)}
+function changed(pi,drawn){
+  const n=note(),m=M(pi);m.rev++;n.example=false;n.updated=Date.now();lastPi=pi;save();
+  if(!drawn)renderPage(pages[pi]);if(pages[pi])pages[pi].ov.classList.toggle('stale',m.issues.length>0);
+  pruneErased(pi);syncUndo();sideSoon();setStatus();
+}
+function syncUndo(){$('#undo').disabled=!U().length;$('#redo').disabled=!R().length}
+let sideT=0;
+function sideSoon(){clearTimeout(sideT);sideT=setTimeout(()=>{if(cur||er)sideSoon();else renderSide()},1500)}
+// a flag whose ink has all been erased leaves the page but stays in the note's error log
+function pruneErased(pi){
+  const n=note(),m=M(pi),ss=n.pages[pi]||[];
+  const gone=m.issues.filter(i=>i.refs&&i.refs.length&&!i.refs.some(r=>ss.includes(r)));
+  if(!gone.length)return;
+  m.issues=m.issues.filter(i=>!gone.includes(i));
+  n.log=(n.log||[]).concat(gone.map(i=>({page:pi+1,sev:i.sev,quote:i.quote,problem:i.problem,fix:i.fix,when:Date.now()}))).slice(-100);
+  save();showIssues();
+}
+function inBox(s,b,pad){
+  const x0=b.x-pad,x1=b.x+b.w+pad,y0=b.y-pad,y1=b.y+b.h+pad;
+  if(s.t==='text'){const w=textW(s);return s.x<x1&&s.x+w>x0&&s.y-s.s*0.8<y1&&s.y+s.s*0.25>y0}
+  return s.pts.some(q=>q[0]>x0&&q[0]<x1&&q[1]>y0&&q[1]<y1);
+}
+function refsFor(ss,b){const ink=ss.filter(s=>!s.hl);let r=ink.filter(s=>inBox(s,b,6));if(!r.length)r=ink.filter(s=>inBox(s,b,40));return r}
+function smoothAmt(){return Math.min(1,Math.max(0,(db.smooth??40)/100))}
+function toast(msg){const t=$('#toast');clearTimeout(toastT);t.textContent=msg;t.hidden=!msg;if(msg)toastT=setTimeout(()=>{t.hidden=true},2600)}
+function gest(e,q){return{pen:e.pointerType==='pen',t:performance.now(),x:q[0],y:q[1],uBefore:U().length,moved:false}}
+function isTap(g,e){return g&&g.pen&&e.type==='pointerup'&&!g.moved&&performance.now()-g.t<250}
+let lastPenTap=null;
+// two quick taps of the Pencil tip on the same spot: remove the two dots and toggle the eraser
+function penTap(pi,g){
+  if(db.pencilTap===false)return false;
+  const a=lastPenTap,u=U();
+  if(a&&g.t-a.t<450&&a.pi===pi&&Math.hypot(a.x-g.x,a.y-g.y)<24&&u.length>=a.uBefore&&u.length-a.uBefore<=2){
+    lastPenTap=null;const n=note();
+    if(u.length>a.uBefore){while(u.length>a.uBefore){const x=u.pop();n.pages[x.pi]=x.prev}changed(pi)}
+    toggleQuickErase();return true;
+  }
+  lastPenTap={pi,x:g.x,y:g.y,t:g.t,uBefore:g.uBefore};return false;
+}
+function toggleQuickErase(){
+  if(db.tool==='erase'){tempErase=false;db.tool=prevTool||'pen';toast((db.tool==='hl'?'Highlighter':'Pen')+' is back')}
+  else{prevTool=db.tool;db.tool='erase';tempErase=true;toast('Eraser on. Erase, then lift the Pencil to go back to the '+(prevTool==='hl'?'highlighter':'pen'))}
+  syncTools();
+}
+function undo(){const u=U();if(!u.length)return;const a=u.pop(),n=note();R().push({pi:a.pi,prev:n.pages[a.pi]});n.pages[a.pi]=a.prev;changed(a.pi);schedule()}
+function redo(){const r=R();if(!r.length)return;const a=r.pop(),n=note();U().push({pi:a.pi,prev:n.pages[a.pi]});n.pages[a.pi]=a.prev;changed(a.pi);schedule()}
+
+// ---------- toolbar ----------
+function syncTools(){
+  document.querySelectorAll('.tool').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===db.tool));
+  $('#undo').disabled=!U().length;$('#redo').disabled=!R().length;
+  const t=db.tool;
+  if(t==='erase'){$('#ctx').innerHTML=`<span class="hintx">${tempErase?'Quick eraser: lift the Pencil to go back':'Tap or drag over strokes to erase them. Double-tap with the Pencil tip to switch back.'}</span>`;return}
+  const o=db[t],cols=t==='hl'?HLC:PENC,sz=SIZES[t];
+  $('#ctx').innerHTML=cols.map(c=>`<button class="sw" data-c="${c}" aria-label="Colour ${c}" aria-pressed="${o.c===c}" style="--c:${c}"><i></i></button>`).join('')+'<span class="div"></span>'+sz.map((_,i)=>`<button class="sz" data-s="${i}" aria-label="${['Fine','Medium','Bold'][i]}" aria-pressed="${o.s===i}" style="--d:${[5,9,14][i]}px"><i></i></button>`).join('');
+}
+$('#tools').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.t){if(b.dataset.t==='erase'&&db.tool!=='erase')prevTool=db.tool;tempErase=false;db.tool=b.dataset.t}
+  else if(b.dataset.c){db[db.tool].c=b.dataset.c}
+  else if(b.dataset.s){db[db.tool].s=+b.dataset.s}
+  else return;
+  save();syncTools();
+});
+$('#undo').onclick=undo;$('#redo').onclick=redo;
+document.addEventListener('keydown',e=>{
+  if(document.activeElement===$('#title')||e.target.matches('input,select'))return;
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}
+  else if(!e.metaKey&&!e.ctrlKey&&e.key.toLowerCase()==='e'){toggleQuickErase();tempErase=false;syncTools()}
+});
+$('#addPage').onclick=()=>{note().pages.push([]);save();build();requestAnimationFrame(()=>pages[pages.length-1].el.scrollIntoView({behavior:'smooth',block:'start'}))};
+$('#title').oninput=e=>{const n=note();n.title=e.target.value;n.updated=Date.now();save();renderSide()};
+$('#title').onblur=e=>{if(!e.target.value.trim()){note().title='Untitled';e.target.value='Untitled';save();renderSide()}};
+
+// ---------- library ----------
+function fmt(t){const d=new Date(t),now=new Date();return d.toDateString()===now.toDateString()?d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):d.toLocaleDateString([],{month:'short',day:'numeric'})}
+function renderSide(){
+  const cnt=s=>db.notes.filter(n=>s==='All notes'||n.subject===s).length;
+  $('#subjects').innerHTML=[['All notes','#8e8e93'],...SUBJ].map(([s,c])=>`<button class="sb" data-s="${s}" aria-current="${db.filter===s}" style="--c:${c}"><i></i><span>${s}</span><small>${cnt(s)}</small></button>`).join('');
+  const ns=db.notes.filter(n=>db.filter==='All notes'||n.subject===db.filter).sort((a,b)=>b.updated-a.updated);
+  $('#notes').innerHTML=ns.length?ns.map(n=>`<button class="ni" data-id="${esc(n.id)}" aria-current="${n.id===db.cur}"><b>${esc(n.title||'Untitled')}</b><small>${esc(n.subject)} · ${fmt(n.updated)} · ${n.pages.length} ${n.pages.length===1?'page':'pages'}</small></button>`).join(''):'<p class="note" style="padding:0 12px">No notes in this subject yet. Tap + to start one.</p>';
+}
+$('#subjects').onclick=e=>{const b=e.target.closest('.sb');if(!b)return;db.filter=b.dataset.s;save();renderSide()};
+$('#notes').onclick=e=>{const b=e.target.closest('.ni');if(!b)return;openNote(b.dataset.id)};
+function openNote(id){if(ctl)ctl.abort();db.cur=id;lastPi=0;save();build();renderSide();desk.scrollTop=0;if(innerWidth<1100)setSide(false)}
+$('#newNote').onclick=()=>{const n=mkNote({subject:db.filter==='All notes'?note().subject:db.filter,paper:note().paper});db.notes.push(n);openNote(n.id);const t=$('#title');t.focus();t.select()};
+function setSide(o){app.classList.toggle('side-open',o);$('#sideBtn').setAttribute('aria-label',o?'Hide notes library':'Show notes library');requestAnimationFrame(()=>pages.forEach(sizePage))}
+$('#sideBtn').onclick=()=>setSide(!app.classList.contains('side-open'));
+$('#scrim').onclick=()=>setSide(false);
+
+// ---------- menu ----------
+const menu=$('#menu');
+$('#subj').innerHTML=SUBJ.map(([s])=>`<option>${s}</option>`).join('');
+function renderMenu(){
+  const d=diag.down;$('#diag').textContent=`Pencil test: ${d.pen||0} pen-downs, ${diag.move} pen moves, ${diag.up} lifts, ${diag.cancel} cancelled by iPad · ${d.touch||0} finger touches · smooth input ${diag.coal===null?'unknown':diag.coal?'yes':'no'} · screen ${window.devicePixelRatio||1}x`;
+  const n=note();$('#subj').value=n.subject;
+  $('#paperSeg').innerHTML=PAPERS.map(([v,l])=>`<button data-v="${v}" aria-pressed="${n.paper===v}">${l}</button>`).join('');
+  $('#speedSeg').innerHTML=[['default','Careful'],['quick','Fast']].map(([v,l])=>`<button data-v="${v}" aria-pressed="${db.speed===v}">${l}</button>`).join('');
+  $('#delNote').textContent='Delete note';
+  $('#ptap').checked=db.pencilTap!==false;$('#smooth').value=db.smooth??40;$('#smoothV').textContent=(db.smooth??40)+'%';
+}
+$('#ptap').onchange=e=>{db.pencilTap=e.target.checked;save()};
+$('#smooth').oninput=e=>{db.smooth=+e.target.value;$('#smoothV').textContent=db.smooth+'%';save()};
+function closeMenus(){menu.hidden=true}
+$('#moreBtn').onclick=e=>{e.stopPropagation();if(menu.hidden){renderMenu();menu.hidden=false}else closeMenus()};
+document.addEventListener('pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&!e.target.closest('#moreBtn'))closeMenus()});
+$('#subj').onchange=e=>{const n=note();n.subject=e.target.value;n.pages.forEach((_,i)=>M(i).checked=-1);save();renderSide();schedule()};
+$('#paperSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;note().paper=b.dataset.v;save();pages.forEach(p=>p.el.className='pw '+b.dataset.v);renderMenu()};
+$('#speedSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;db.speed=b.dataset.v;save();renderMenu()};
+$('#zoomReset').onclick=()=>{const r=desk.getBoundingClientRect();zoomAbout(1,r.left+r.width/2,r.top+r.height/2);closeMenus()};
+$('#clearPg').onclick=()=>{const pi=Math.min(lastPi,note().pages.length-1);if(note().pages[pi].length){commit(pi,[]);M(pi).issues=[];showIssues();setStatus()}closeMenus()};
+$('#delNote').onclick=e=>{
+  const b=e.currentTarget;if(b.textContent!=='Tap again to delete'){b.textContent='Tap again to delete';return}
+  const id=note().id;db.notes=db.notes.filter(n=>n.id!==id);if(!db.notes.length)db.notes.push(mkNote());
+  closeMenus();openNote(db.notes.slice().sort((a,b)=>b.updated-a.updated)[0].id);
+};
+
+// ---------- red pen panel ----------
+const panel=$('#panel');
+function setPanel(o){panel.hidden=!o;requestAnimationFrame(()=>pages.forEach(sizePage))}
+$('#chip').onclick=()=>setPanel(panel.hidden);
+$('#closePanel').onclick=()=>setPanel(false);
+$('#live').checked=db.live!==false;
+$('#live').onchange=e=>{db.live=e.target.checked;save();if(db.live)schedule(300);else clearTimeout(timer);setStatus()};
+$('#go').onclick=()=>check(true);
+
+function schedule(ms=2200){clearTimeout(timer);if(!db.live||!sample)return;timer=setTimeout(()=>check(false),ms)}
+function snapshot(pi){
+  const ss=note().pages[pi];if(!ss||!ss.length)return null;
+  let y0=H,y1=0;
+  for(const s of ss){if(s.t==='text'){y0=Math.min(y0,s.y-s.s);y1=Math.max(y1,s.y+s.s*0.3)}else for(const q of s.pts){if(q[1]<y0)y0=q[1];if(q[1]>y1)y1=q[1]}}
+  y0=Math.max(0,y0-50);y1=Math.min(H,Math.max(y1+50,y0+260));
+  const bh=y1-y0,sc=Math.min(2,Math.sqrt(1.15e6/(W*bh)));
+  const c=document.createElement('canvas');c.width=Math.round(W*sc);c.height=Math.round(bh*sc);
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.setTransform(sc,0,0,sc,0,-y0*sc);paint(g,ss);
+  return{c,y0,bh};
+}
+function prompt(m,pi){
+  const dis=m.dismissed.length?`\nThe student already dismissed these flags, so do not raise them again: ${m.dismissed.slice(-12).map(d=>JSON.stringify(d)).join('; ')}\n`:'';
+  return `You are a sharp, kind tutor checking a student's handwritten ${note().subject} notes in real time while they write on an iPad. The image is the written part of page ${pi+1} (dark ink on white; translucent coloured bands are highlighter).
+
+Flag only real mistakes: arithmetic or algebra errors, sign errors, dropped terms, wrong derivative/integral rules, incorrect formulas or laws, wrong or inconsistent units and unit conversions, wrong numeric results, unbalanced chemical equations or wrong formulas, incorrect scientific facts, invalid logical steps.
+Do NOT flag: handwriting, neatness, notation style, abbreviations, steps that are skipped but not wrong, headings, or a last line that is clearly still being written. If a later line is wrong only because of an earlier mistake, flag only the earlier one. If you cannot read something, do not guess a mistake.
+${dis}
+Reply with only JSON in this shape:
+{"transcript":"plain-text reading of the page, one line per written line","issues":[{"box":[x,y,w,h],"severity":"error","quote":"the written text that has the problem","problem":"one short sentence saying what is wrong and why","fix":"the corrected line or value"}]}
+box locates the mistake in the image as fractions of image width and height (0 to 1) from the top-left corner; make it cover the wrong part of that line. severity is "error" when you are sure, "check" when it is likely but not certain. Write math as plain text (x^2, sqrt(x), pi, ->, dy/dx), never LaTeX. Use an empty issues array if everything written so far is correct.`;
+}
+const clamp=v=>{v=Number(v);return isFinite(v)?Math.min(1,Math.max(0,v)):0};
+async function check(force){
+  if(!sample){setStatus();return}
+  if(busy)return;
+  if(cur||er){schedule(800);return}
+  const n=note(),pi=Math.min(lastPi,n.pages.length-1),m=M(pi);
+  if(!force&&m.checked===m.rev)return;
+  clearTimeout(timer);flash=null;
+  const snap=snapshot(pi);
+  if(!snap){m.issues=[];m.checked=m.rev;showIssues();setStatus();return}
+  busy=true;const rev=m.rev,nid=n.id,ss0=n.pages[pi];ctl=new AbortController();setStatus();
+  try{
+    const blob=await new Promise(r=>snap.c.toBlob(r,'image/png'));
+    const res=await sample.json(prompt(m,pi),{images:[blob],signal:ctl.signal,modelTier:db.speed==='quick'?'quick':'default'});
+    const raw=Array.isArray(res&&res.issues)?res.issues:[];
+    m.issues=raw.slice(0,12).map(i=>{const b=Array.isArray(i.box)?i.box:[0,0,1,0.1];const x=clamp(b[0]),y=clamp(b[1]);return{
+      x:x*W,y:snap.y0+y*snap.bh,w:Math.max(0.04,Math.min(clamp(b[2]),1-x))*W,h:Math.max(0.03,Math.min(clamp(b[3]),1-y))*snap.bh,
+      sev:i.severity==='check'?'check':'error',quote:String(i.quote||''),problem:String(i.problem||''),fix:String(i.fix||'')}})
+      .filter(i=>i.problem&&!m.dismissed.includes(i.quote||i.problem));
+    for(const i of m.issues)i.refs=refsFor(ss0,i);
+    pruneErased(pi);
+    m.transcript=String((res&&res.transcript)||'');m.checked=rev;
+    if(nid===note().id)showIssues();
+  }catch(e){
+    const c=e&&e.code;
+    if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed','images_unavailable'].includes(c)){sample=null;sampleState='off'}
+    else if(c==='rate_limited'){db.live=false;$('#live').checked=false;flash=e.reason==='usage_limit'?'You have reached your Claude usage limit. Live checking is paused.':'Checking too often, so live checking is paused. Tap Check now in a minute.'}
+    else if(c==='session_expired')flash='Sign in to Claude again, then tap Check now.';
+    else if(c!=='cancelled')flash='Could not check that page. Tap Check now to try again.';
+  }finally{
+    busy=false;ctl=null;setStatus();
+    const k=M(Math.min(lastPi,note().pages.length-1));if(k.checked!==k.rev&&!flash)schedule(1200);
+  }
+}
+function showIssues(){
+  const n=note();list.innerHTML='';let total=0;
+  pages.forEach(p=>{
+    const m=M(p.i);p.ov.classList.toggle('stale',m.checked!==m.rev&&m.issues.length>0);
+    p.ov.innerHTML=m.issues.map((i,k)=>`<div class="box ${i.sev}" id="b${p.i}_${k}" style="left:${i.x/W*100}%;top:${i.y/H*100}%;width:${i.w/W*100}%;height:${i.h/H*100}%"></div><button class="tag ${i.sev}" data-p="${p.i}" data-k="${k}" aria-label="Mistake ${k+1} on page ${p.i+1}" style="left:${Math.min(96,(i.x+i.w)/W*100)}%;top:${i.y/H*100}%">${k+1}</button>`).join('');
+    if(!m.issues.length)return;
+    total+=m.issues.length;
+    if(n.pages.length>1){const h=document.createElement('div');h.className='pg';h.textContent='Page '+(p.i+1);list.append(h)}
+    m.issues.forEach((i,k)=>{
+      const d=document.createElement('div');d.className='card '+i.sev;d.tabIndex=0;d.id='c'+p.i+'_'+k;
+      const h=document.createElement('div');h.innerHTML=`<span class="n">${k+1}</span><strong>${i.sev==='check'?'Double-check this':'Mistake'}</strong>`;
+      const q=document.createElement('div');q.className='q';q.textContent=i.quote;
+      const pp=document.createElement('p');pp.className='p';pp.textContent=i.problem;
+      const f=document.createElement('p');f.className='fx';f.textContent=i.fix?'→ '+i.fix:'';
+      const x=document.createElement('button');x.textContent='Dismiss';
+      x.onclick=ev=>{ev.stopPropagation();m.dismissed.push(i.quote||i.problem);m.issues.splice(k,1);showIssues();setStatus()};
+      d.append(h,q,pp,f,x);d.onclick=()=>focusFlag(p.i,k);d.onkeydown=ev=>{if(ev.key==='Enter')focusFlag(p.i,k)};
+      list.append(d);
+    });
+  });
+  if(n.example&&!total){const e=document.createElement('p');e.className='note';e.textContent='This example page is typed in a handwriting font. Tap Check now to see Red Pen mark it, then start a new note with + and write your own.';list.append(e)}
+  const log=n.log||[];
+  if(log.length){
+    const h=document.createElement('div');h.className='logh';const ht=document.createElement('span');ht.textContent='Erased mistakes ('+log.length+')';
+    const cl=document.createElement('button');cl.textContent='Clear log';cl.onclick=()=>{n.log=[];save();showIssues()};h.append(ht,cl);list.append(h);
+    log.slice().reverse().forEach(i=>{
+      const d=document.createElement('div');d.className='card gone';
+      const t=document.createElement('div');t.innerHTML='<span class="n">✓</span>';const st=document.createElement('strong');st.textContent=`Erased · page ${i.page} · ${fmt(i.when)}`;t.append(st);
+      const q=document.createElement('div');q.className='q';q.textContent=i.quote;
+      const pp=document.createElement('p');pp.className='p';pp.textContent=i.problem;
+      const f=document.createElement('p');f.className='fx';f.textContent=i.fix?'→ '+i.fix:'';
+      d.append(t,q,pp,f);list.append(d);
+    });
+  }
+  const m=M(Math.min(lastPi,n.pages.length-1));
+  if(m.transcript){const t=document.createElement('details');const s=document.createElement('summary');s.textContent='What Claude read on page '+(Math.min(lastPi,n.pages.length-1)+1);const pre=document.createElement('pre');pre.textContent=m.transcript;t.append(s,pre);list.append(t)}
+  setStatus();
+}
+function focusFlag(pi,k){const b=$('#b'+pi+'_'+k);if(!b)return;b.classList.remove('pulse');void b.offsetWidth;b.classList.add('pulse');const r=b.getBoundingClientRect(),dr=desk.getBoundingClientRect();desk.scrollBy({top:r.top-dr.top-dr.height/3,behavior:'smooth'})}
+stack.addEventListener('click',e=>{const t=e.target.closest('.tag');if(!t)return;setPanel(true);const c=$('#c'+t.dataset.p+'_'+t.dataset.k);if(c){c.scrollIntoView({block:'nearest',behavior:'smooth'});c.focus()}focusFlag(+t.dataset.p,+t.dataset.k)});
+
+function setStatus(){
+  const n=note(),pi=Math.min(lastPi,n.pages.length-1),m=M(pi);
+  const total=n.pages.reduce((a,_,i)=>a+M(i).issues.length,0),anyErr=n.pages.some((_,i)=>M(i).issues.some(x=>x.sev==='error'));
+  const empty=!n.pages.some(p=>p.length);let txt,chip,cls='';
+  if(busy){cls='busy';txt='Reading page '+(pi+1)+'…';chip='Checking'}
+  else if(flash){cls='bad';txt=flash;chip='Paused'}
+  else if(sampleState==='wait'){txt='Connecting to Claude…';chip='Red Pen'}
+  else if(!sample){cls='bad';txt='Claude checking is not available in this view. Open this page in the Claude app or on claude.ai while signed in.';chip='Off'}
+  else if(total){cls=anyErr?'bad':'warn';txt=(total===1?'1 thing to look at':total+' things to look at')+(m.checked!==m.rev?'. You have written more since the last check.':'.');chip=total+(total===1?' to fix':' to fix')}
+  else if(empty){txt=db.live?'Ready. Live checking is on.':'Ready. Live checking is off.';chip='Red Pen'}
+  else if(m.checked===m.rev){cls='good';txt='Looks right so far.';chip='Looks right'}
+  else{txt=db.live?'Watching. Pause writing to check.':'Live checking is off. Tap Check now any time.';chip=db.live?'Watching':'Red Pen'}
+  $('#chip').className=cls;$('#chipTx').textContent=chip;$('#stx').textContent=txt;$('#go').disabled=!sample||busy;
+}
+
+// ---------- start ----------
+if(innerWidth>=1300)app.classList.add('side-open');
+if(innerWidth<1000)panel.hidden=true;
+renderSide();stack.style.setProperty('--z',db.zoom||1);build();
+if(document.fonts)document.fonts.load('46px Caveat').then(()=>pages.forEach(renderPage)).catch(()=>{});
+(async()=>{
+  try{sample=window.claude?await window.claude.use('sample'):null}catch(e){sample=null}
+  if(sample){const lim=await sample.limits().catch(()=>null);if(!lim||!lim.images)sample=null}
+  sampleState=sample?'ready':'off';setStatus();
+})();
+}
+</script>
+</body></html>
